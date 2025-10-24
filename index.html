@@ -1,0 +1,932 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Fruit Size Growth Tracker</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+    <style>
+        /* --- Custom Styles --- */
+        body { font-family: 'Inter', sans-serif; background-color: #f7f9fb; }
+        
+        /* Define color variables for easy use and theme consistency */
+        :root {
+            --primary-dark-green: #047857; /* Emerald 700 */
+            --primary-light-green: #10b981; /* Emerald 500 */
+        }
+        
+        /* Set a darker green for all main text and accents */
+        .text-gray-800, .text-gray-700, .font-medium, .font-semibold, .text-gray-600, 
+        .text-emerald-700, .text-emerald-600, .text-gray-900 { 
+            color: var(--primary-dark-green) !important; 
+        }
+        
+        .text-gray-500 {
+            color: var(--primary-light-green) !important;
+        }
+
+        .card { background-color: white; border-radius: 1.5rem; box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05); }
+        .tab-button {
+            padding: 0.75rem 1.5rem;
+            border-radius: 0.75rem;
+            transition: all 0.2s;
+            font-weight: 600;
+        }
+        .tab-button.active {
+            background-color: var(--primary-light-green); 
+            color: white;
+            box-shadow: 0 4px 6px -1px rgba(16, 185, 129, 0.5);
+        }
+        .tab-button:not(.active) {
+            color: #6b7280; /* Gray 500 */
+        }
+        
+        /* Style for the primary buttons */
+        .btn-primary {
+            background-color: var(--primary-dark-green);
+            color: white;
+            font-weight: 600;
+            transition: all 0.15s;
+            box-shadow: 0 4px 6px -1px rgba(4, 120, 87, 0.5); /* Dark green shadow */
+            border-radius: 0.75rem; /* rounded-xl */
+            padding-top: 0.75rem; /* py-3 */
+            padding-bottom: 0.75rem; /* py-3 */
+            padding-left: 1rem; /* px-4 */
+            padding-right: 1rem; /* px-4 */
+        }
+        .btn-primary:hover {
+            background-color: #065f46; /* Slightly darker hover color */
+        }
+        /* --- End Custom Styles --- */
+    </style>
+</head>
+<body class="p-4 sm:p-8 min-h-screen">
+
+    <div class="max-w-4xl mx-auto">
+        
+        <div class="flex justify-center mb-1">
+            <h2 class="text-6xl font-bold text-emerald-600 uppercase tracking-wider">Agri Technovation</h2>
+        </div>
+
+        <h1 class="text-3xl font-bold text-gray-800 mb-6 text-center">Fruit size tracker</h1>
+
+        <div id="message-box" class="hidden p-4 mb-6 text-sm card border border-green-400 bg-green-50 text-green-700" role="alert"></div>
+
+        <div id="view-login" class="card p-6 sm:p-8">
+            <h2 class="text-xl font-semibold text-gray-700 mb-4">Set Your Profile ID and Password</h2>
+            <p class="text-gray-600 mb-6">Enter your unique **Profile ID** and the shared password to access your data.</p>
+            
+            <div class="space-y-4">
+                <div class="space-y-2">
+                    <label for="profile-id-input" class="block text-sm font-medium text-gray-700">Profile ID</label>
+                    <input type="text" id="profile-id-input" placeholder="e.g., FarmA-Block2" class="w-full p-3 border border-gray-300 rounded-lg focus:ring-emerald-500 focus:border-emerald-500 shadow-sm">
+                </div>
+                <div class="space-y-2">
+                    <label for="password-input" class="block text-sm font-medium text-gray-700">Password</label>
+                    <input type="password" id="password-input" placeholder="Enter password (grow123)" class="w-full p-3 border border-gray-300 rounded-lg focus:ring-emerald-500 focus:border-emerald-500 shadow-sm">
+                </div>
+            </div>
+
+            <button onclick="setProfileId()" class="mt-6 w-full btn-primary">
+                Start Tracking
+            </button>
+        </div>
+
+
+        <div id="tab-navigation" class="hidden flex justify-center mb-6 space-x-4">
+            <button id="tab-log-btn" class="tab-button active" onclick="showView('log')">Log Measurement</button>
+            <button id="tab-chart-btn" class="tab-button" onclick="showView('chart')">View Growth Chart</button>
+            <button id="tab-manager-btn" class="tab-button" onclick="showView('manager')">Manage Cultivars</button>
+        </div>
+        
+        <div id="view-log" class="card p-6 sm:p-8 hidden">
+            <h2 class="text-xl font-semibold text-gray-700 mb-4">New Measurement Entry</h2>
+            <div id="auth-info" class="text-sm text-gray-500 mb-4 p-2 bg-gray-100 rounded flex justify-between">
+                <div>
+                    <span class="font-bold">Active Profile:</span> <span id="profile-id-display" class="text-emerald-700 font-semibold">--</span>
+                </div>
+                <button onclick="logoutProfile()" class="text-red-500 hover:text-red-700 text-xs font-medium underline">Change Profile</button>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                
+                <div class="space-y-2 col-span-1 md:col-span-1">
+                    <label for="fruit-type-select-log" class="block text-sm font-medium text-gray-700">Fruit Type</label>
+                    <select id="fruit-type-select-log" onchange="filterAndPopulateCultivars('log', this.value)" class="w-full p-3 border border-gray-300 rounded-lg focus:ring-emerald-500 focus:border-emerald-500 shadow-sm">
+                        </select>
+                </div>
+                
+                <div class="space-y-2 col-span-1 md:col-span-2">
+                    <label for="cultivar-select" class="block text-sm font-medium text-gray-700">Fruit Cultivar</label>
+                    <select id="cultivar-select" class="w-full p-3 border border-gray-300 rounded-lg focus:ring-emerald-500 focus:border-emerald-500 shadow-sm">
+                        </select>
+                </div>
+
+                <div class="space-y-2">
+                    <label for="dafb-input" class="block text-sm font-medium text-gray-700">Days After Full Bloom (DAFB)</label>
+                    <input type="number" id="dafb-input" placeholder="e.g., 75" min="1" class="w-full p-3 border border-gray-300 rounded-lg focus:ring-emerald-500 focus:border-emerald-500 shadow-sm">
+                </div>
+
+                <div class="space-y-2">
+                    <label for="size-input" class="block text-sm font-medium text-gray-700">Measured Size (mm)</label>
+                    <input type="number" id="size-input" placeholder="e.g., 55.2" step="0.1" min="0" class="w-full p-3 border border-gray-300 rounded-lg focus:ring-emerald-500 focus:border-emerald-500 shadow-sm">
+                </div>
+            </div>
+
+            <button onclick="logMeasurement()" class="mt-8 w-full btn-primary">
+                Log Measurement
+            </button>
+        </div>
+
+        <div id="view-chart" class="card p-6 sm:p-8 hidden">
+            <h2 class="text-xl font-semibold text-gray-700 mb-4">Actual vs. Target Growth</h2>
+
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-4">
+                
+                <div class="space-y-2">
+                    <label for="fruit-type-select-chart" class="block text-sm font-medium text-gray-700 mb-2">Select Fruit Type</label>
+                    <select id="fruit-type-select-chart" onchange="filterAndPopulateCultivars('chart', this.value)" class="w-full p-3 border border-gray-300 rounded-lg focus:ring-emerald-500 focus:border-emerald-500 shadow-sm">
+                        </select>
+                </div>
+
+                <div class="space-y-2 col-span-1 md:col-span-2">
+                    <label for="chart-cultivar-select" class="block text-sm font-medium text-gray-700 mb-2">Select Cultivar to View</label>
+                    <select id="chart-cultivar-select" onchange="renderChart()" class="w-full p-3 border border-gray-300 rounded-lg focus:ring-emerald-500 focus:border-emerald-500 shadow-sm">
+                        </select>
+                </div>
+            </div>
+
+            <div class="mt-6 bg-white p-4 rounded-xl border border-gray-200">
+                <canvas id="growthChart"></canvas>
+            </div>
+
+            <h3 class="text-lg font-semibold text-gray-700 mt-8 mb-4">Last 10 Logged Entries (<span id="table-profile-id">--</span>)</h3>
+            <div class="overflow-x-auto rounded-xl border border-gray-200">
+                <table class="min-w-full divide-y divide-gray-200">
+                    <thead class="bg-gray-50">
+                        <tr>
+                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Cultivar</th>
+                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">DAFB</th>
+                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Size (mm)</th>
+                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Date Logged</th>
+                        </tr>
+                    </thead>
+                    <tbody id="log-table-body" class="bg-white divide-y divide-gray-200">
+                        </tbody>
+                </table>
+            </div>
+
+        </div>
+        
+        <div id="view-manager" class="card p-6 sm:p-8 hidden">
+            <h2 class="text-xl font-semibold text-gray-700 mb-4">1. Add New Cultivar</h2>
+            <p class="text-gray-600 mb-6">Define the growth curve by adding several DAFB/Target Size points.</p>
+
+            <div class="space-y-4 mb-6">
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <div class="space-y-2 col-span-1">
+                        <label for="new-cultivar-type" class="block text-sm font-medium text-gray-700">Fruit Type (e.g., Mango)</label>
+                        <input type="text" id="new-cultivar-type" placeholder="e.g., Plum" class="w-full p-3 border border-gray-300 rounded-lg focus:ring-emerald-500 focus:border-emerald-500 shadow-sm">
+                    </div>
+                    <div class="space-y-2 col-span-2">
+                        <label for="new-cultivar-name" class="block text-sm font-medium text-gray-700">Cultivar Key (Unique ID)</label>
+                        <input type="text" id="new-cultivar-name" placeholder="e.g., HoneyCrisp (A-Z, 0-9 only)" class="w-full p-3 border border-gray-300 rounded-lg focus:ring-emerald-500 focus:border-emerald-500 shadow-sm">
+                    </div>
+                </div>
+            </div>
+
+            <h3 class="text-lg font-semibold text-gray-700 mb-4">Growth Curve Points (DAFB vs. Target Size)</h3>
+
+            <div id="curve-points-container" class="space-y-3 mb-6">
+                <div class="flex space-x-4 items-center curve-point">
+                    <input type="number" placeholder="DAFB 1" min="1" class="dafb-point p-3 border border-gray-300 rounded-lg focus:ring-emerald-500 focus:border-emerald-500 w-1/2">
+                    <input type="number" placeholder="Target Size (mm) 1" step="0.1" min="1" class="size-point p-3 border border-gray-300 rounded-lg focus:ring-emerald-500 focus:border-emerald-500 w-1/2">
+                </div>
+                <div class="flex space-x-4 items-center curve-point">
+                    <input type="number" placeholder="DAFB 2" min="1" class="dafb-point p-3 border border-gray-300 rounded-lg focus:ring-emerald-500 focus:border-emerald-500 w-1/2">
+                    <input type="number" placeholder="Target Size (mm) 2" step="0.1" min="1" class="size-point p-3 border border-gray-300 rounded-lg focus:ring-emerald-500 focus:border-emerald-500 w-1/2">
+                </div>
+            </div>
+
+            <button onclick="addCurvePoint()" class="w-full py-2 px-4 bg-gray-200 text-gray-700 font-semibold rounded-xl hover:bg-gray-300 transition duration-150 mb-6">
+                + Add Another Point
+            </button>
+
+            <button onclick="saveNewCultivar()" class="w-full btn-primary">
+                Save New Cultivar & Growth Curve
+            </button>
+
+            <hr class="my-8 border-gray-200">
+            <h2 class="text-xl font-semibold text-gray-700 mb-4">2. Remove Any Cultivar</h2>
+            <p class="text-gray-600 mb-6 font-bold text-red-700">⚠️ Removing a cultivar here deletes it permanently for this profile. If you remove a base cultivar, you must re-add it to use it again.</p>
+
+            <div class="space-y-4">
+                <div class="space-y-2">
+                    <label for="remove-cultivar-select" class="block text-sm font-medium text-gray-700">Select Cultivar to Remove</label>
+                    <select id="remove-cultivar-select" class="w-full p-3 border border-gray-300 rounded-lg focus:ring-red-500 focus:border-red-500 shadow-sm">
+                        </select>
+                </div>
+            </div>
+            
+            <button onclick="removeCultivar()" class="mt-6 w-full py-3 px-4 bg-red-500 text-white font-semibold rounded-xl hover:bg-red-600 transition duration-150 shadow-md shadow-red-300">
+                Remove Selected Cultivar (Permanent)
+            </button>
+        </div>
+        </div>
+
+    <script type="module">
+        // NO FIREBASE IMPORTS REQUIRED
+        
+        // --- GLOBAL SETUP ---
+
+        const __app_id = 'default-fruit-tracker';
+        // We use a fixed user ID for local storage since we aren't using Firebase Auth
+        const userId = 'local-user'; 
+
+        const MASTER_PASSWORD = 'grow123'; 
+
+        let profileId = null; 
+        let loggedMeasurements = [];
+        let chartInstance = null;
+        
+        // --- BASE HARDCODED DATA (Initial state for every profile) ---
+        const INITIAL_TARGET_DATA = {
+            'Fuji': {
+                type: 'Apple',
+                name: 'Fuji (Late Harvest)',
+                curve: [
+                    { dafb: 30, targetSize: 15 },
+                    { dafb: 50, targetSize: 30 },
+                    { dafb: 70, targetSize: 45 },
+                    { dafb: 90, targetSize: 60 },
+                    { dafb: 110, targetSize: 75 },
+                    { dafb: 130, targetSize: 85 },
+                ],
+            },
+            'Gala': {
+                type: 'Apple',
+                name: 'Gala (Early Harvest)',
+                curve: [
+                    { dafb: 30, targetSize: 18 },
+                    { dafb: 50, targetSize: 35 },
+                    { dafb: 70, targetSize: 50 },
+                    { dafb: 90, targetSize: 65 },
+                    { dafb: 100, targetSize: 72 },
+                ],
+            },
+            'BBC': {
+                type: 'Pear',
+                name: 'BBC (Pears)',
+                curve: [
+                    { dafb: 42, targetSize: 24.8 },
+                    { dafb: 49, targetSize: 28.5 },
+                    { dafb: 56, targetSize: 32.1 },
+                    { dafb: 63, targetSize: 35.7 },
+                    { dafb: 70, targetSize: 39.3 },
+                    { dafb: 77, targetSize: 42.8 },
+                    { dafb: 84, targetSize: 46.0 },
+                    { dafb: 91, targetSize: 49.2 },
+                    { dafb: 98, targetSize: 52.6 },
+                    { dafb: 105, targetSize: 56.0 },
+                    { dafb: 112, targetSize: 59.5 },
+                    { dafb: 119, targetSize: 63.0 },
+                    { dafb: 126, targetSize: 66.6 },
+                    { dafb: 133, targetSize: 70.3 },
+                ],
+            }
+        };
+
+        let TARGET_DATA = {}; 
+
+        
+        // Helper to calculate the minimum curve (90% of target)
+        const calculateMinCurve = (curve) => {
+            return curve.map(point => ({ 
+                dafb: point.dafb, 
+                minSize: parseFloat((point.targetSize * 0.9).toFixed(1)) 
+            }));
+        };
+
+        // Recalculate minCurve and harvest info for all current data
+        const processTargetData = () => {
+            Object.keys(TARGET_DATA).forEach(key => {
+                const curve = TARGET_DATA[key].curve;
+                TARGET_DATA[key].minCurve = calculateMinCurve(curve);
+                if (curve.length > 0) {
+                    const lastPoint = curve[curve.length - 1];
+                    TARGET_DATA[key].harvestDAFB = lastPoint.dafb;
+                    TARGET_DATA[key].harvestTargetSize = lastPoint.targetSize;
+                }
+            });
+        };
+
+        // Expose global functions to the window object
+        window.logMeasurement = logMeasurement;
+        window.renderChart = renderChart;
+        window.showView = showView;
+        window.setProfileId = setProfileId; 
+        window.logoutProfile = logoutProfile; 
+        window.filterAndPopulateCultivars = filterAndPopulateCultivars;
+        window.addCurvePoint = addCurvePoint;
+        window.saveNewCultivar = saveNewCultivar;
+        window.removeCultivar = removeCultivar; 
+        
+        // --- APP INITIALIZATION (No Firebase) ---
+
+        async function initFirebase() {
+            // Check for a saved profile in local storage and auto-set it if found
+            const savedProfileId = localStorage.getItem('fruitTrackerProfileId');
+            if (savedProfileId) {
+                setProfileId(savedProfileId);
+            } else {
+                showView('login');
+            }
+            
+            // Initialize data structures
+            TARGET_DATA = { ...INITIAL_TARGET_DATA };
+            processTargetData();
+            populateCultivarSelectors();
+            populateRemoveCultivarSelector();
+            
+            // Start the local listener
+            setupDataListener();
+        }
+
+        // --- PROFILE MANAGEMENT (Local Auth) ---
+
+        async function setProfileId(idFromStorage = null) {
+            const inputElement = document.getElementById('profile-id-input');
+            const passwordElement = document.getElementById('password-input'); 
+            let newProfileId = idFromStorage || inputElement.value.trim();
+            let password = passwordElement.value; 
+
+            if (!newProfileId) {
+                showMessage('Please enter a Profile ID.', 'error');
+                return;
+            }
+
+            // Only check password if logging in manually (not auto-loading from storage)
+            if (!idFromStorage) {
+                if (password !== MASTER_PASSWORD) {
+                    showMessage('Incorrect password. Please try again.', 'error'); 
+                    passwordElement.value = '';
+                    return;
+                }
+            }
+            
+            profileId = newProfileId;
+            localStorage.setItem('fruitTrackerProfileId', profileId);
+            
+            document.getElementById('profile-id-display').textContent = profileId;
+            document.getElementById('table-profile-id').textContent = profileId;
+            document.getElementById('tab-navigation').classList.remove('hidden');
+            passwordElement.value = '';
+            
+            // Load data from local storage 
+            await loadProfileCultivars();
+
+            setupDataListener();
+
+            populateCultivarSelectors();
+            populateRemoveCultivarSelector();
+
+            showView('log');
+        }
+
+        function logoutProfile() {
+            profileId = null;
+            localStorage.removeItem('fruitTrackerProfileId');
+            TARGET_DATA = { ...INITIAL_TARGET_DATA }; // Reset to base data
+            loggedMeasurements = [];
+            
+            if (chartInstance) chartInstance.destroy();
+            document.getElementById('log-table-body').innerHTML = '';
+
+            document.getElementById('tab-navigation').classList.add('hidden');
+            document.getElementById('profile-id-input').value = ''; 
+            document.getElementById('password-input').value = ''; 
+            showView('login');
+        }
+
+        // --- DATA MANAGEMENT (LOCAL STORAGE) ---
+
+        const getCultivarStorageKey = () => `cultivars_${userId}_${profileId}`;
+        const getMeasurementsStorageKey = () => `measurements_${userId}_${profileId}`;
+
+        // Load the profile's full cultivar data from local storage
+        const loadProfileCultivars = async () => {
+            const storedData = localStorage.getItem(getCultivarStorageKey());
+            TARGET_DATA = { ...INITIAL_TARGET_DATA }; // Start with the global base data
+            
+            if (storedData) {
+                try {
+                    const parsedData = JSON.parse(storedData);
+                    TARGET_DATA = parsedData; 
+                    console.log(`Loaded ${Object.keys(TARGET_DATA).length} cultivars from local storage.`);
+                } catch (e) {
+                    console.error("Error parsing local cultivar data, reverting to default:", e);
+                }
+            } else {
+                // Save the initial set if nothing is found (first run)
+                await updateProfileCultivarsInLocalStorage();
+            }
+            processTargetData();
+        };
+
+
+        // Function to update local storage with the current TARGET_DATA
+        async function updateProfileCultivarsInLocalStorage() {
+            if (!profileId) {
+                 showMessage('Error: Cannot save cultivars. Not logged in.', 'error');
+                 throw new Error("Profile ID is null.");
+            }
+            localStorage.setItem(getCultivarStorageKey(), JSON.stringify(TARGET_DATA));
+        }
+
+
+        // Save a new cultivar to the local list and storage
+        async function saveNewCultivar() {
+            if (!profileId) {
+                showMessage('Please set a Profile ID first.', 'error');
+                return;
+            }
+
+            const type = document.getElementById('new-cultivar-type').value.trim();
+            let name = document.getElementById('new-cultivar-name').value.trim();
+            const pointElements = document.querySelectorAll('#curve-points-container .curve-point');
+            
+            // 1. Validation
+            if (!type || !name) {
+                showMessage('Please enter both a Fruit Type and a Cultivar Key.', 'error');
+                return;
+            }
+            const cultivarKey = name.replace(/\s/g, ''); 
+            if (!/^[a-zA-Z0-9]+$/.test(cultivarKey)) {
+                showMessage('Cultivar Key can only contain letters and numbers (no spaces or special chars).', 'error');
+                return;
+            }
+            
+            const newCurve = [];
+            pointElements.forEach(point => {
+                const dafb = parseInt(point.querySelector('.dafb-point').value);
+                const size = parseFloat(point.querySelector('.size-point').value);
+                
+                if (!isNaN(dafb) && !isNaN(size) && dafb > 0 && size > 0) {
+                    newCurve.push({ dafb, targetSize: size });
+                }
+            });
+
+            if (newCurve.length < 2) {
+                showMessage('Please enter at least two valid DAFB and Target Size points.', 'error');
+                return;
+            }
+            
+            newCurve.sort((a, b) => a.dafb - b.dafb);
+
+            const newCultivarData = {
+                type: type,
+                name: `${name} (${type})`,
+                curve: newCurve,
+            };
+
+            if (TARGET_DATA[cultivarKey]) {
+                 showMessage(`Cultivar Key '${cultivarKey}' already exists. Please choose a different key.`, 'error');
+                 return;
+            }
+
+            // 2. Update local data structures
+            TARGET_DATA[cultivarKey] = newCultivarData;
+            processTargetData(); 
+
+            // 3. Persistence in Local Storage
+            try {
+                await updateProfileCultivarsInLocalStorage();
+
+                showMessage(`Cultivar '${newCultivarData.name}' saved and available for logging!`, 'success');
+
+                // 4. Reset UI
+                document.getElementById('new-cultivar-type').value = '';
+                document.getElementById('new-cultivar-name').value = '';
+                populateCultivarSelectors();
+                populateRemoveCultivarSelector();
+                
+                // Reset curve point form
+                document.getElementById('curve-points-container').innerHTML = '';
+                addCurvePoint(); addCurvePoint(); 
+
+            } catch (error) {
+                console.error("Error saving new cultivar: ", error);
+                showMessage(`Error saving cultivar: ${error.message}`, 'error');
+                delete TARGET_DATA[cultivarKey]; 
+            }
+        }
+
+
+        // Remove any selected cultivar
+        async function removeCultivar() {
+            const selectElement = document.getElementById('remove-cultivar-select');
+            const cultivarKey = selectElement.value;
+
+            if (!cultivarKey || !TARGET_DATA[cultivarKey]) {
+                showMessage('Please select a cultivar to remove.', 'error');
+                return;
+            }
+            
+            const removedName = TARGET_DATA[cultivarKey].name;
+
+            if (!confirm(`Are you sure you want to permanently remove the cultivar '${removedName}'? This action cannot be undone for this profile.`)) {
+                return;
+            }
+
+            try {
+                // 1. Remove from local TARGET_DATA
+                delete TARGET_DATA[cultivarKey];
+                processTargetData(); 
+
+                // 2. Update Local Storage
+                await updateProfileCultivarsInLocalStorage();
+
+                // 3. Update UI
+                populateCultivarSelectors();
+                populateRemoveCultivarSelector();
+                if (chartInstance) renderChart(); // Rerender if the removed cultivar was selected
+
+                showMessage(`Cultivar '${removedName}' was successfully removed from your profile.`, 'success');
+            } catch (error) {
+                console.error("Error removing cultivar: ", error);
+                showMessage(`Error removing cultivar: ${error.message}`, 'error');
+            }
+        }
+
+
+        async function logMeasurement() {
+            if (!profileId) {
+                showMessage('Please set a Profile ID first.', 'error');
+                return;
+            }
+
+            const cultivar = document.getElementById('cultivar-select').value;
+            const dafb = parseInt(document.getElementById('dafb-input').value);
+            const size = parseFloat(document.getElementById('size-input').value);
+
+            if (!cultivar || isNaN(dafb) || isNaN(size) || dafb <= 0 || size <= 0) {
+                showMessage('Please select a Cultivar and enter valid DAFB (>0) and Size (>0).', 'error');
+                return;
+            }
+
+            if (!TARGET_DATA[cultivar]) {
+                showMessage('Selected cultivar not found in target data. Please check your cultivar list.', 'error');
+                return;
+            }
+
+            try {
+                // Load existing measurements
+                const existingMeasurements = JSON.parse(localStorage.getItem(getMeasurementsStorageKey()) || '[]');
+                
+                const newMeasurement = {
+                    cultivar,
+                    dafb,
+                    size,
+                    timestamp: new Date().toISOString(), // Use ISO string for saving date
+                    profileId: profileId 
+                };
+
+                // Add the new measurement and save back to local storage
+                existingMeasurements.unshift(newMeasurement); // Add to the start
+                localStorage.setItem(getMeasurementsStorageKey(), JSON.stringify(existingMeasurements));
+
+                // Manually trigger data update and chart render
+                setupDataListener();
+
+                showMessage(`Measurement logged for ${TARGET_DATA[cultivar].name} under profile ${profileId}!`, 'success');
+                // Clear inputs after success
+                document.getElementById('dafb-input').value = '';
+                document.getElementById('size-input').value = '';
+            } catch (error) {
+                console.error("Error logging measurement: ", error);
+                showMessage(`Error logging data: ${error.message}`, 'error');
+            }
+        }
+
+        function setupDataListener() {
+            if (!profileId) return;
+
+            // Load data from local storage
+            const storedMeasurements = JSON.parse(localStorage.getItem(getMeasurementsStorageKey()) || '[]');
+
+            loggedMeasurements = storedMeasurements.map(data => {
+                return {
+                    ...data,
+                    // Convert the stored ISO string back to a Date object
+                    timestamp: new Date(data.timestamp) 
+                };
+            }).sort((a, b) => b.timestamp - a.timestamp); // Sort by newest first
+
+            renderChart();
+            renderLogTable();
+        }
+
+
+        // Function to add a new set of DAFB/Size inputs to the form
+        function addCurvePoint() {
+            const container = document.getElementById('curve-points-container');
+            const index = container.children.length + 1;
+            
+            const newPointDiv = document.createElement('div');
+            newPointDiv.className = 'flex space-x-4 items-center curve-point';
+            
+            newPointDiv.innerHTML = `
+                <input type="number" placeholder="DAFB ${index}" min="1" class="dafb-point p-3 border border-gray-300 rounded-lg focus:ring-emerald-500 focus:border-emerald-500 w-1/2">
+                <input type="number" placeholder="Target Size (mm) ${index}" step="0.1" min="1" class="size-point p-3 border border-gray-300 rounded-lg focus:ring-emerald-500 focus:border-emerald-500 w-1/2">
+                <button onclick="this.parentElement.remove()" class="text-red-500 hover:text-red-700 font-bold p-2 transition duration-150" type="button">X</button>
+            `;
+            container.appendChild(newPointDiv);
+        }
+
+        // --- CHART & UI RENDERING ---
+
+        function filterAndPopulateCultivars(view, fruitType) {
+            if (!fruitType) return;
+            const selectCultivar = view === 'log' ? document.getElementById('cultivar-select') : document.getElementById('chart-cultivar-select');
+            
+            selectCultivar.innerHTML = '';
+            
+            const placeholder = document.createElement('option');
+            placeholder.value = "";
+            placeholder.textContent = "Select a Cultivar";
+            placeholder.disabled = true;
+            placeholder.selected = true;
+            selectCultivar.appendChild(placeholder);
+            
+            const cultivarKeys = Object.keys(TARGET_DATA)
+                .filter(key => TARGET_DATA[key].type.toLowerCase() === fruitType.toLowerCase());
+
+            cultivarKeys.forEach(key => {
+                const name = TARGET_DATA[key].name;
+                const option = document.createElement('option');
+                option.value = key;
+                option.textContent = name;
+                selectCultivar.appendChild(option);
+            });
+            
+            if (view === 'chart') {
+                if (cultivarKeys.length > 0) {
+                    selectCultivar.value = cultivarKeys[0];
+                    renderChart();
+                } else {
+                    if (chartInstance) chartInstance.destroy();
+                }
+            }
+        }
+
+
+        function populateCultivarSelectors() {
+            const fruitTypes = [...new Set(Object.values(TARGET_DATA).map(data => data.type))].sort();
+            const selectLogType = document.getElementById('fruit-type-select-log');
+            const selectChartType = document.getElementById('fruit-type-select-chart');
+            
+            selectLogType.innerHTML = '';
+            selectChartType.innerHTML = '';
+
+            const placeholder = document.createElement('option');
+            placeholder.value = "";
+            placeholder.textContent = "Select Fruit Type";
+            placeholder.disabled = true;
+            placeholder.selected = true;
+            selectLogType.appendChild(placeholder.cloneNode(true));
+            selectChartType.appendChild(placeholder.cloneNode(true));
+
+            fruitTypes.forEach(type => {
+                const optionLog = document.createElement('option');
+                optionLog.value = type;
+                optionLog.textContent = type;
+                selectLogType.appendChild(optionLog);
+
+                const optionChart = document.createElement('option');
+                optionChart.value = type;
+                optionChart.textContent = type;
+                selectChartType.appendChild(optionChart);
+            });
+            
+            if (fruitTypes.length > 0) {
+                const defaultType = selectLogType.value || fruitTypes[0];
+                selectLogType.value = defaultType;
+                selectChartType.value = defaultType;
+                
+                filterAndPopulateCultivars('log', defaultType);
+                filterAndPopulateCultivars('chart', defaultType);
+            }
+        }
+        
+        // Function to populate the "Remove Cultivar" selector with ALL cultivars
+        function populateRemoveCultivarSelector() {
+            const selectElement = document.getElementById('remove-cultivar-select');
+            selectElement.innerHTML = '';
+            
+            const cultivarKeys = Object.keys(TARGET_DATA).sort();
+
+            const placeholder = document.createElement('option');
+            placeholder.value = "";
+            placeholder.textContent = `Select Cultivar (${cultivarKeys.length} available)`;
+            placeholder.disabled = true;
+            placeholder.selected = true;
+            selectElement.appendChild(placeholder);
+
+            if (cultivarKeys.length === 0) {
+                const noCultivars = document.createElement('option');
+                noCultivars.value = "";
+                noCultivars.textContent = "No cultivars available to remove.";
+                noCultivars.disabled = true;
+                selectElement.appendChild(noCultivars);
+                return;
+            }
+
+            cultivarKeys.forEach(key => {
+                const name = TARGET_DATA[key].name;
+                const option = document.createElement('option');
+                option.value = key;
+                option.textContent = name;
+                selectElement.appendChild(option);
+            });
+        }
+
+
+        function renderChart() {
+            const cultivarKey = document.getElementById('chart-cultivar-select').value;
+            const ctx = document.getElementById('growthChart').getContext('2d');
+            
+            if (!cultivarKey || !TARGET_DATA[cultivarKey]) {
+                if (chartInstance) chartInstance.destroy();
+                return;
+            }
+
+            const cultivarData = TARGET_DATA[cultivarKey];
+            
+            const actualData = loggedMeasurements
+                .filter(m => m.cultivar === cultivarKey)
+                .map(m => ({ x: m.dafb, y: m.size }))
+                .sort((a, b) => a.x - b.x);
+
+            const targetData = cultivarData.curve.map(c => ({ x: c.dafb, y: c.targetSize }));
+            const minData = cultivarData.minCurve.map(c => ({ x: c.dafb, y: c.minSize }));
+
+            if (chartInstance) {
+                chartInstance.destroy();
+            }
+
+            // Create new chart instance
+            chartInstance = new Chart(ctx, {
+                type: 'scatter',
+                data: {
+                    datasets: [
+                        {
+                            label: `${cultivarData.name} Target Size (mm)`,
+                            data: targetData,
+                            backgroundColor: 'rgba(52, 152, 219, 0.7)',
+                            borderColor: 'rgba(52, 152, 219, 1)',
+                            pointRadius: 2, 
+                            borderWidth: 1.5, 
+                            showLine: true,
+                            tension: 0.3,
+                        },
+                        {
+                            label: `Minimum Acceptable Size (90% Target) (mm)`,
+                            data: minData,
+                            backgroundColor: 'rgba(230, 126, 34, 1)',
+                            borderColor: 'rgba(230, 126, 34, 1)',
+                            pointRadius: 0,
+                            borderWidth: 1.5, 
+                            borderDash: [5, 5],
+                            showLine: true,
+                            tension: 0.3,
+                        },
+                        {
+                            label: `Logged Size (${profileId}) (mm)`,
+                            backgroundColor: 'rgba(4, 120, 87, 1)', /* Darker Green for logged points */
+                            borderColor: 'rgba(4, 120, 87, 0.5)',
+                            data: actualData,
+                            pointRadius: 4, 
+                            borderWidth: 1.5, 
+                            showLine: true, 
+                            fill: false,
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: true,
+                    scales: {
+                        x: {
+                            type: 'linear',
+                            position: 'bottom',
+                            title: {
+                                display: true,
+                                text: 'Days After Full Bloom (DAFB)',
+                                font: { size: 14, weight: 'bold' }
+                            },
+                            min: 0,
+                            max: Math.max(...targetData.map(d => d.x)) + 10,
+                        },
+                        y: {
+                            title: {
+                                display: true,
+                                text: 'Fruit Diameter (mm)',
+                                font: { size: 14, weight: 'bold' }
+                            },
+                            min: 0,
+                        }
+                    },
+                    plugins: {
+                        legend: {
+                            position: 'top',
+                            labels: {
+                                usePointStyle: true,
+                            }
+                        },
+                        tooltip: {
+                            callbacks: {
+                                label: function(context) {
+                                    let label = context.dataset.label || '';
+                                    if (label) {
+                                        label += ': ';
+                                    }
+                                    if (context.parsed.y !== null) {
+                                        label += `${context.parsed.y.toFixed(1)} mm at DAFB ${context.parsed.x}`;
+                                    }
+                                    return label;
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+        }
+
+        function renderLogTable() {
+            const tableBody = document.getElementById('log-table-body');
+            tableBody.innerHTML = '';
+            
+            const recentEntries = loggedMeasurements.slice(0, 10); 
+
+            if (recentEntries.length === 0) {
+                tableBody.innerHTML = `<tr><td colspan="4" class="px-6 py-4 text-center text-gray-500">No measurements logged yet for profile ${profileId}.</td></tr>`;
+                return;
+            }
+
+            recentEntries.forEach(m => {
+                const row = tableBody.insertRow();
+                const formattedDate = m.timestamp.toLocaleDateString() + ' ' + m.timestamp.toLocaleTimeString();
+
+                row.insertCell().textContent = TARGET_DATA[m.cultivar]?.name || m.cultivar;
+                row.insertCell().textContent = m.dafb;
+                row.insertCell().textContent = m.size.toFixed(1);
+                row.insertCell().textContent = formattedDate;
+            });
+        }
+
+        function showMessage(text, type) {
+            const box = document.getElementById('message-box');
+            box.textContent = text;
+            box.className = `p-4 mb-6 text-sm card border text-center ${type === 'success' ? 'border-green-400 bg-green-50 text-green-700' : 'border-red-400 bg-red-50 text-red-700'}`;
+            box.classList.remove('hidden');
+            // Hide after 5 seconds
+            setTimeout(() => {
+                box.classList.add('hidden');
+            }, 5000);
+        }
+
+        function showView(viewId) {
+            document.getElementById('view-login').classList.add('hidden');
+            document.getElementById('view-log').classList.add('hidden');
+            document.getElementById('view-chart').classList.add('hidden');
+            document.getElementById('view-manager').classList.add('hidden');
+
+            document.getElementById('tab-log-btn')?.classList.remove('active');
+            document.getElementById('tab-chart-btn')?.classList.remove('active');
+            document.getElementById('tab-manager-btn')?.classList.remove('active');
+
+            if (viewId === 'login') {
+                document.getElementById('view-login').classList.remove('hidden');
+            } else if (viewId === 'log' && profileId) {
+                document.getElementById('view-log').classList.remove('hidden');
+                document.getElementById('tab-log-btn')?.classList.add('active');
+            } else if (viewId === 'chart' && profileId) {
+                document.getElementById('view-chart').classList.remove('hidden');
+                document.getElementById('tab-chart-btn')?.classList.add('active');
+                renderChart();
+            } else if (viewId === 'manager' && profileId) { 
+                document.getElementById('view-manager').classList.remove('hidden');
+                document.getElementById('tab-manager-btn')?.classList.add('active');
+                // Ensure the list of removable cultivars is up-to-date
+                populateRemoveCultivarSelector();
+            }
+        }
+
+        // Start the application
+        initFirebase();
+    </script>
+
+</body>
+</html>
